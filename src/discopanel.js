@@ -21,4 +21,7 @@ const ligar = (id) => chamar('StartServer', { id });
 const parar = (id) => chamar('StopServer', { id });
 const reiniciar = (id) => chamar('RestartServer', { id });
 
-module.exports = { listarServidores, ligar, parar, reiniciar };
+const comando = (id, command) => chamar('SendCommand', { id, command });
+const buscarLogs = async (id) => (await chamar('GetServerLogs', { id, tail: 500 })).logs ?? [];
+
+module.exports = { listarServidores, ligar, parar, reiniciar, comando, buscarLogs };    
