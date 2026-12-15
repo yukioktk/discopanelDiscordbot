@@ -79,6 +79,25 @@ async function mostrarJogadores(interaction) {
   await interaction.update({ content: 'Escolha o jogador:', components: [new ActionRowBuilder().addComponents(menu)] });
 }
 
+function menuJogadores(serverId, pasta, atual, pagina) {
+  const { stats } = caminhos(pasta);
+  const conhecidos = nomes(pasta);
+  const uuids = fs.readdirSync(stats)
+    .filter((f) => f.endsWith('.json') && !f.startsWith('00000000-0000-0000-0000-000000000000'))
+    .map((f) => path.basename(f, '.json'));
+
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId(`player:jogador:${serverId}:${pagina}`)
+      .setPlaceholder('Trocar de jogador')
+      .addOptions(uuids.slice(0, 25).map((uuid) => ({
+        label: conhecidos.get(uuid) ?? uuid,
+        value: uuid,
+        default: uuid === atual,
+      })))
+  );
+}
+
 async function mostrarPagina(interaction, serverId, uuid, pagina) {
   // o UUID vem do Discord: confere o formato antes de usar em um caminho
   if (!/^[0-9a-f-]{36}$/i.test(uuid)) return;
@@ -132,7 +151,11 @@ async function mostrarPagina(interaction, serverId, uuid, pagina) {
     .setDisabled(pagina === destino);
   const linha = new ActionRowBuilder().addComponents(botao('geral', '📊 Estatísticas'), botao('blocos', '⛏️ Blocos quebrados'));
 
-  await interaction.update({ content: null, embeds: [embed], components: [linha] });
+  await interaction.update({
+    content: null,
+    embeds: [embed],
+    components: [linha, menuJogadores(serverId, pasta, uuid, pagina)],
+  });
 }
 
 async function tratarPlayer(interaction) {
@@ -140,7 +163,7 @@ async function tratarPlayer(interaction) {
   if (prefixo !== 'player') return;
   try {
     if (acao === 'servidor') await mostrarJogadores(interaction);
-    else if (acao === 'jogador') await mostrarPagina(interaction, serverId, interaction.values[0], 'geral');
+    else if (acao === 'jogador') await mostrarPagina(interaction, serverId, interaction.values[0], uuid || 'geral');
     else await mostrarPagina(interaction, serverId, uuid, acao);
   } catch (err) {
     console.error(err);
@@ -148,4 +171,4 @@ async function tratarPlayer(interaction) {
   }
 }
 
-module.exports = { mostrarServidores, tratarPlayer };
+module.exports = { mostrarServidores, tratarPlayer, pastaDoServidor, caminhos, nomes, lerJson, buscarServidor };

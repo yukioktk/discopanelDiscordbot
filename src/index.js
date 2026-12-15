@@ -1,9 +1,11 @@
 const { Client, GatewayIntentBits, Events } = require('discord.js');
 const { listarServidores } = require('./discopanel');
 const { criarEmbedStatus } = require('./status');
+const { botoesDetalhes, tratarDetalhes } = require('./detalhes');
 const { acoes, mostrarBotoes, tratarBotao } = require('./controle');
 const { mostrarBotoesConsole, tratarBotaoConsole, enviarComando, enviarLogs } = require('./console');
 const { mostrarServidores, tratarPlayer } = require('./player');
+const { mostrarLeaderboard, tratarLeaderboard } = require('./leaderboard');
 
 const client = new Client({
   intents: [
@@ -35,11 +37,16 @@ async function tratarMensagem(message) {
       await message.reply('Nenhum servidor cadastrado.');
       return;
     }
-    await message.channel.send({ embeds: [await criarEmbedStatus(servidores)] });
+    await message.channel.send({
+      embeds: [await criarEmbedStatus(servidores)],
+      components: botoesDetalhes(servidores),
+    });
   } else if (comando === 'console') {
     await mostrarBotoesConsole(message);
   } else if (comando === 'player') {
     await mostrarServidores(message);
+  } else if (comando === 'leaderboard') {
+    await mostrarLeaderboard(message);
   } else if (Object.hasOwn(acoes, comando)) {
     await mostrarBotoes(message, comando); // start, stop e restart
   }
@@ -60,7 +67,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     // cada função ignora o que não é dela
     await tratarPlayer(interaction);
+    await tratarLeaderboard(interaction);
     if (interaction.isButton()) {
+      await tratarDetalhes(interaction);
       await tratarBotaoConsole(interaction);
       await tratarBotao(interaction);
     }
