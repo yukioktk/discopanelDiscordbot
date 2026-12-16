@@ -34,7 +34,7 @@ const CORES = {
 
 const limpar = (t) => t.replace(/\x1b\[[0-9;]*m/g, '').replace(/§./g, '').trimEnd();
 const escapar = (t) => t.replace(/([_*~`|\\])/g, '\\$1');
-const cabeca = (nome) => `https://mc-heads.net/avatar/${encodeURIComponent(nome)}/64`;
+const cabeca = (nome, tam = 64) => `https://mc-heads.net/avatar/${encodeURIComponent(nome)}/${tam}`;
 
 // começo das mensagens de morte do Minecraft (en_us)
 const MORTE = /^(was |fell |drowned|burned|blew up|hit the ground|starved|suffocated|withered|died|tried to|went up in flames|walked into|experienced kinetic|discovered the floor|froze to death|didn't want|left the confines|ran out of|got finished|swam |fell out|squished|death\.)/;
@@ -54,14 +54,14 @@ async function nomesConhecidos(serverId) {
   return nomes;
 }
 
-// devolve { chat: 'texto' } | { embed: EmbedBuilder } | null
+// devolve { chat: { jogador, texto } } | { embed: EmbedBuilder } | null
 function traduzir(linha, conhecidos) {
   let m;
   const base = linha.match(/\]: (?:\[Not Secure\] )?(?:System chat: )?(.+)$/);
   if (!base) return null;
   const corpo = base[1];
 
-  if ((m = corpo.match(/^<([^>]+)> (.+)$/))) return { chat: `**${escapar(m[1])}**: ${m[2]}` };
+  if ((m = corpo.match(/^<([^>]+)> (.+)$/))) return { chat: { jogador: m[1], texto: m[2] } };
 
   const embed = (tipo, nome, texto) => ({
     embed: new EmbedBuilder().setColor(CORES[tipo]).setAuthor(
@@ -82,6 +82,39 @@ function traduzir(linha, conhecidos) {
   if (m && conhecidos.has(m[1]) && MORTE.test(m[2])) return embed('morte', m[1], corpo);
 
   return null;
+}
+
+// ---------- Webhooks (mostram o nome e a skin do jogador no Discord) ----------
+const NOME_WEBHOOK = 'Ponte Minecraft';
+const webhooks = new Map(); // canalId -> { webhook, ate }  (webhook null = sem permissão, tenta de novo depois)
+
+async function obterWebhook(client, canal) {
+  const guardado = webhooks.get(canal.id);
+  if (guardado && Date.now() < guardado.ate) return guardado.webhook;
+
+  let webhook = null;
+  try {
+    if (typeof canal.fetchWebhooks === 'function') {
+      const lista = await canal.fetchWebhooks();
+      webhook = lista.find((w) => w.owner?.id === client.user.id && w.name === NOME_WEBHOOK && w.token) ?? null;
+      if (!webhook) webhook = await canal.createWebhook({ name: NOME_WEBHOOK });
+    }
+  } catch (err) {
+    console.error('[ponte] sem webhook neste canal (falta a permissão Gerenciar Webhooks?):', err.message);
+  }
+  // com webhook: guarda por 1 hora; sem: tenta de novo em 5 minutos
+  webhooks.set(canal.id, { webhook, ate: Date.now() + (webhook ? 3_600_000 : 300_000) });
+  return webhook;
+}
+
+async function enviarChat(webhook, { jogador, texto }, servidor) {
+  const usuario = (servidor ? `${jogador} [${servidor}]` : jogador).slice(0, 80);
+  await webhook.send({
+    content: texto.slice(0, 2000),
+    username: usuario,
+    avatarURL: cabeca(jogador, 128),
+    allowedMentions: { parse: [] },
+  });
 }
 
 // ---------- Configuração (!ponte) ----------
@@ -227,6 +260,8 @@ function sincronizarPonte(client) {
         const multi = Object.values(pontes).filter((c) => c === canalId).length > 1;
         const nomeServidor = multi ? (await servidores()).find((s) => s.id === serverId)?.name ?? 'server' : null;
 
+        const webhook = await obterWebhook(client, canal);
+
         let texto = '';
         let embeds = [];
         const enviarTexto = async () => { if (texto) { await canal.send({ content: texto, ...opcoes }); texto = ''; } };
@@ -235,9 +270,23 @@ function sincronizarPonte(client) {
         for (const it of itens) {
           if (it.chat) {
             await enviarEmbeds();
-            const linha = multi ? `**[${escapar(nomeServidor)}]** ${it.chat}` : it.chat;
-            if ((texto + '\n' + linha).length > 1900) await enviarTexto();
-            texto += (texto ? '\n' : '') + linha;
+            let enviado = false;
+            if (webhook) {
+              await enviarTexto(); // mantém a ordem das mensagens
+              try {
+                await enviarChat(webhook, it.chat, nomeServidor);
+                enviado = true;
+              } catch (err) {
+                console.error('[ponte] falha no webhook, usando o bot:', err.message);
+                webhooks.delete(canal.id); // pode ter sido apagado: recria na próxima
+              }
+            }
+            if (!enviado) {
+              // sem webhook: mensagem do próprio bot, como antes
+              const linha = `${multi ? `**[${escapar(nomeServidor)}]** ` : ''}**${escapar(it.chat.jogador)}**: ${it.chat.texto}`;
+              if ((texto + '\n' + linha).length > 1900) await enviarTexto();
+              texto += (texto ? '\n' : '') + linha;
+            }
           } else {
             await enviarTexto();
             if (multi) it.embed.setFooter({ text: nomeServidor });
