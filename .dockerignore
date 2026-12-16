@@ -1,0 +1,6 @@
+node_modules
+.env
+.git
+assets/
+consoles.json
+pontes.json

@@ -1,0 +1,15 @@
+services:
+  bot:
+    build: .
+    container_name: discopanelDiscordbot
+    restart: unless-stopped
+    network_mode: host
+    user: "1001:1001"
+    env_file: .env
+    environment:
+      DISCOPANEL_DATA: /discopanel-data
+    volumes:
+      - /home/ubuntu/discopanel/data:/discopanel-data:ro
+      - ./assets:/app/assets
+      - ./consoles.json:/app/consoles.json
+      - ./pontes.json:/app/pontes.json
