@@ -6,6 +6,8 @@ const { acoes, mostrarBotoes, tratarBotao } = require('./controle');
 const { mostrarBotoesConsole, tratarBotaoConsole, enviarComando, enviarLogs } = require('./console');
 const { mostrarServidores, tratarPlayer } = require('./player');
 const { mostrarLeaderboard, tratarLeaderboard } = require('./leaderboard');
+const { mostrarBotoesPonte, tratarBotaoPonte, enviarParaJogo, sincronizarPonte } = require('./ponte');
+const { avisarQuandoIniciar, vigiarInicio } = require('./avisoInicio');
 
 const client = new Client({
   intents: [
@@ -18,12 +20,15 @@ const client = new Client({
 client.once(Events.ClientReady, (c) => {
   console.log(`Online como ${c.user.tag}`);
   enviarLogs(c);
+  sincronizarPonte(c);
+  vigiarInicio(c);
 });
 
 async function tratarMensagem(message) {
-  // sem "!" é comando para o console do servidor daquele canal
+  // sem "!": comando para o console do canal (se for console) e/ou chat para a ponte (se for ponte)
   if (!message.content.startsWith('!')) {
     await enviarComando(message);
+    await enviarParaJogo(message);
     return;
   }
 
@@ -43,6 +48,8 @@ async function tratarMensagem(message) {
     });
   } else if (comando === 'console') {
     await mostrarBotoesConsole(message);
+  } else if (comando === 'ponte') {
+    await mostrarBotoesPonte(message);
   } else if (comando === 'player') {
     await mostrarServidores(message);
   } else if (comando === 'leaderboard') {
@@ -71,6 +78,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton()) {
       await tratarDetalhes(interaction);
       await tratarBotaoConsole(interaction);
+      await tratarBotaoPonte(interaction);
+
+      // start/restart: depois que o servidor iniciar, avisa neste canal
+      const iniciar = interaction.customId.match(/^(start|restart):(.+)$/);
+      if (iniciar) await avisarQuandoIniciar(iniciar[2], interaction.channelId);
+
       await tratarBotao(interaction);
     }
   } catch (err) {
