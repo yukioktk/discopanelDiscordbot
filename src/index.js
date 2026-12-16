@@ -8,6 +8,8 @@ const { mostrarServidores, tratarPlayer } = require('./player');
 const { mostrarLeaderboard, tratarLeaderboard } = require('./leaderboard');
 const { mostrarBotoesPonte, tratarBotaoPonte, enviarParaJogo, sincronizarPonte } = require('./ponte');
 const { avisarQuandoIniciar, vigiarInicio } = require('./avisoInicio');
+const { mostrarIp } = require('./ip');
+const { mostrarBtop } = require('./btop');
 
 const client = new Client({
   intents: [
@@ -46,6 +48,10 @@ async function tratarMensagem(message) {
       embeds: [await criarEmbedStatus(servidores)],
       components: botoesDetalhes(servidores),
     });
+  } else if (comando === 'ip') {
+    await mostrarIp(message);
+  } else if (comando === 'btop') {
+    await mostrarBtop(message);
   } else if (comando === 'console') {
     await mostrarBotoesConsole(message);
   } else if (comando === 'ponte') {

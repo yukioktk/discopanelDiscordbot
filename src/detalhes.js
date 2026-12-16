@@ -1,8 +1,9 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const painel = require('./discopanel');
 const { criarEmbedStatus } = require('./status');
+const { uptimeServidor } = require('./uptime');
 
-const INTERVALO = 5000; // 5 segundos
+const INTERVALO = 1000; // 1 segundo
 const DURACAO = 3 * 60 * 1000; // 3 minutos
 const ativos = new Map(); // id da mensagem -> timer
 
@@ -59,7 +60,7 @@ function embedDetalhes(s, fim, encerrado) {
   return embed.addFields(
     { name: 'TPS', value: `${barra((tps / 20) * 100)} ${tps.toFixed(1)} / 20`, inline: true },
     { name: 'CPU', value: `${barra(cpu)} ${cpu.toFixed(1)}%`, inline: true },
-    { name: '\u200b', value: '\u200b', inline: true },
+    { name: 'Uptime', value: uptimeServidor(s) ?? '—', inline: true },
     { name: 'Memória', value: `${barra((memUsada / memLimite) * 100)} ${Math.round(memUsada)} / ${memLimite} MB`, inline: true },
     { name: 'Armazenamento', value: `${disco.toFixed(1)} GB`, inline: true },
     { name: '\u200b', value: '\u200b', inline: true },
