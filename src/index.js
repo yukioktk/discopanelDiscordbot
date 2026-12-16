@@ -10,6 +10,7 @@ const { mostrarBotoesPonte, tratarBotaoPonte, enviarParaJogo, sincronizarPonte }
 const { avisarQuandoIniciar, vigiarInicio } = require('./avisoInicio');
 const { mostrarIp } = require('./ip');
 const { mostrarBtop } = require('./btop');
+const { mostrarHelp } = require('./help');
 
 const client = new Client({
   intents: [
@@ -37,7 +38,23 @@ async function tratarMensagem(message) {
   const comando = message.content.slice(1);
 
   if (comando === 'ping') {
-    await message.reply('pong');
+    const resposta = await message.reply('Calculando...');
+    const discord = resposta.createdTimestamp - message.createdTimestamp;
+
+    let painel;
+    const t = Date.now();
+    try {
+      await listarServidores();
+      painel = `${Date.now() - t}ms`;
+    } catch {
+      painel = 'fora do ar';
+    }
+
+    await resposta.edit(
+      `Pong!\nDiscord (ida e volta): **${discord}ms**\nGateway: **${Math.round(client.ws.ping)}ms**\nDiscoPanel: **${painel}**`
+    );
+  } else if (comando === 'help') {
+    await mostrarHelp(message);
   } else if (comando === 'status') {
     const servidores = await listarServidores();
     if (!servidores.length) {
