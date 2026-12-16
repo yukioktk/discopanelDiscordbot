@@ -1,8 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 const nbt = require('nbt');
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, EmbedBuilder, AttachmentBuilder, MessageFlags } = require('discord.js');
 const painel = require('./discopanel');
+const { gerarImagemInventario } = require('./inventario');
 
 // o painel informa o caminho de dentro do container; aqui montamos o caminho real
 const pastaDoServidor = (s) =>
@@ -101,6 +102,10 @@ function menuJogadores(serverId, pasta, atual, pagina) {
 async function mostrarPagina(interaction, serverId, uuid, pagina) {
   // o UUID vem do Discord: confere o formato antes de usar em um caminho
   if (!/^[0-9a-f-]{36}$/i.test(uuid)) return;
+
+  // gerar o inventário pode demorar (na 1ª vez baixa as texturas): responde já para o Discord não expirar
+  if (pagina === 'inventario') await interaction.deferUpdate();
+
   const servidor = await buscarServidor(serverId);
   const pasta = pastaDoServidor(servidor);
   const { stats, dados } = caminhos(pasta);
@@ -115,8 +120,19 @@ async function mostrarPagina(interaction, serverId, uuid, pagina) {
     .setColor('#3498db')
     .setThumbnail(`https://mc-heads.net/avatar/${uuid}/256`)
     .setFooter({ text: `Servidor: ${servidor.name}` });
+  let arquivos = [];
 
-  if (pagina === 'blocos') {
+  if (pagina === 'inventario') {
+    embed.setTitle(`Inventário de ${nome}`);
+    try {
+      const imagem = await gerarImagemInventario(path.join(dados, `${uuid}.dat`), servidor.mcVersion);
+      arquivos = [new AttachmentBuilder(imagem, { name: 'inventario.png' })];
+      embed.setImage('attachment://inventario.png');
+    } catch (err) {
+      console.error('Erro no inventário:', err.message);
+      embed.setDescription('Não consegui gerar o inventário deste jogador.');
+    }
+  } else if (pagina === 'blocos') {
     const top = Object.entries(minerados)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
@@ -149,13 +165,21 @@ async function mostrarPagina(interaction, serverId, uuid, pagina) {
     .setLabel(label)
     .setStyle(pagina === destino ? ButtonStyle.Primary : ButtonStyle.Secondary)
     .setDisabled(pagina === destino);
-  const linha = new ActionRowBuilder().addComponents(botao('geral', '📊 Estatísticas'), botao('blocos', '⛏️ Blocos quebrados'));
+  const linha = new ActionRowBuilder().addComponents(
+    botao('geral', '📊 Estatísticas'),
+    botao('blocos', '⛏️ Blocos quebrados'),
+    botao('inventario', '🎒 Inventário'),
+  );
 
-  await interaction.update({
+  const resposta = {
     content: null,
     embeds: [embed],
+    files: arquivos,
+    attachments: [], // remove a imagem da página anterior
     components: [linha, menuJogadores(serverId, pasta, uuid, pagina)],
-  });
+  };
+  if (interaction.deferred) await interaction.editReply(resposta);
+  else await interaction.update(resposta);
 }
 
 async function tratarPlayer(interaction) {
@@ -167,7 +191,9 @@ async function tratarPlayer(interaction) {
     else await mostrarPagina(interaction, serverId, uuid, acao);
   } catch (err) {
     console.error(err);
-    await interaction.reply({ content: 'Não consegui ler os dados desse jogador.', flags: MessageFlags.Ephemeral });
+    const aviso = { content: 'Não consegui ler os dados desse jogador.', flags: MessageFlags.Ephemeral };
+    if (interaction.deferred || interaction.replied) await interaction.followUp(aviso).catch(() => {});
+    else await interaction.reply(aviso).catch(() => {});
   }
 }
 

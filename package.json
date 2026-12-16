@@ -11,6 +11,8 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "adm-zip": "^0.6.1",
     "discord.js": "^14.28.1",
     "nbt": "^0.8.1"
   }
