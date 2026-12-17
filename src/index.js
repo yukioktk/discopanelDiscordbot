@@ -11,6 +11,7 @@ const { avisarQuandoIniciar, vigiarInicio } = require('./avisoInicio');
 const { mostrarIp } = require('./ip');
 const { mostrarBtop } = require('./btop');
 const { mostrarHelp } = require('./help');
+const { iniciarPresenca } = require('./presenca');
 
 const client = new Client({
   intents: [
@@ -25,6 +26,7 @@ client.once(Events.ClientReady, (c) => {
   enviarLogs(c);
   sincronizarPonte(c);
   vigiarInicio(c);
+  iniciarPresenca(c);
 });
 
 async function tratarMensagem(message) {
