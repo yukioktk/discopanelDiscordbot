@@ -69,6 +69,11 @@ async function montarEmbed(cpu, fim, encerrado) {
     embed.addFields({ name: 'Servidores ligados', value: linhas.join('\n').slice(0, 1024) });
   }
 
+  const hibernando = servidores.filter((s) => s.status === 'SERVER_STATUS_PAUSED');
+  if (hibernando.length) {
+    embed.addFields({ name: 'Servidores hibernando', value: hibernando.map((s) => `**${s.name}**`).join('\n').slice(0, 1024) });
+  }
+
   return embed;
 }
 

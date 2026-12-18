@@ -34,14 +34,16 @@ const estados = {
   SERVER_STATUS_RESTARTING: '🟡 Reiniciando',
   SERVER_STATUS_STOPPED: '🔴 Offline',
   SERVER_STATUS_ERROR: '🔴 Erro',
+  SERVER_STATUS_PAUSED: '💤 Hibernando',
 };
 
 function embedDetalhes(s, fim, encerrado) {
+  const hibernando = s.status === 'SERVER_STATUS_PAUSED';
   const online = ['SERVER_STATUS_RUNNING', 'SERVER_STATUS_UNHEALTHY'].includes(s.status);
   const loader = (s.modLoader ?? '').replace('MOD_LOADER_', '').toLowerCase();
   const embed = new EmbedBuilder()
     .setTitle(s.name)
-    .setColor(online ? 0x00c853 : 0xff5252)
+    .setColor(online ? 0x00c853 : hibernando ? 0xfee75c : 0xff5252)
     .setDescription([
       estados[s.status] ?? s.status,
       `${loader ? `${loader} ` : ''}${s.mcVersion ?? ''} · Java ${s.javaVersion ?? '?'} · Porta ${s.port ?? 25565}`,

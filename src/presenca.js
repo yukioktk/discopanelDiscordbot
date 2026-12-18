@@ -12,17 +12,19 @@ function iniciarPresenca(client) {
 
   const atualizar = async () => {
     try {
-      const ligados = (await listarServidores()).filter(online);
+      const lista = await listarServidores();
+      const ligados = lista.filter(online);
+      const hibernando = lista.filter((s) => s.status === 'SERVER_STATUS_PAUSED').length;
       let texto;
       let status = 'online';
 
       if (!ligados.length) {
-        texto = 'Nenhum servidor ligado';
+        texto = hibernando ? `Nenhum servidor ligado · ${hibernando} hibernando` : 'Nenhum servidor ligado';
         status = 'idle';
       } else {
         const total = ligados.reduce((soma, s) => soma + (s.playersOnline ?? 0), 0);
         const slides = [
-          `${plural(ligados.length, 'servidor ligado', 'servidores ligados')} · ${plural(total, 'jogador', 'jogadores')}`,
+          `${plural(ligados.length, 'servidor ligado', 'servidores ligados')} · ${plural(total, 'jogador', 'jogadores')}${hibernando ? ` · ${hibernando} hibernando` : ''}`,
           ...ligados.map((s) => {
             const nomes = (s.playerSample ?? []).join(', ');
             return `${s.name}: ${s.playersOnline ?? 0}/${s.maxPlayers ?? '?'}${nomes ? ` · ${nomes}` : ''}`;
